@@ -5,7 +5,7 @@ const https = require('https')
 const compression = require('compression');
 const session = require('express-session');
 const fs = require('fs');
-const mimelib = require("mimelib");
+const libqp = require('libqp');
 const { convert } = require('html-to-text');
 const simpleParser = require('mailparser').simpleParser;
 const teamUtils = require("./views/pages/generate-teams-utils.js");
@@ -836,46 +836,39 @@ app.use('/', authRouter)
   try {
     var body;
     var parsedData = {};
-    //var streamData = "";
-    /*
-    await req.on('readable', function() {
-      streamData += req.read();
-    });
-    req.on('end', function() {
-      */
-      // Wait until the entire request body has been received.
-      const chunks = [];
 
-      for await (const chunk of req) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    // Wait until the entire request body has been received.
+    const chunks = [];
+
+    for await (const chunk of req) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+
+    const streamData = Buffer.concat(chunks).toString('utf8');
+
+    // done so convert from quoted-printable mime type
+    body = libqp.decode(streamData).toString();
+    // store the data for future processing
+    var docNamePrefix = "PAYMENT_ERROR_EMAIL";
+    if (body.includes("no-reply@sheffield.ac.uk")) {
+      docNamePrefix = "PAYMENT_PITCH_EMAIL";
+    } else if (body.includes("service@paypal.co.uk")) {
+      docNamePrefix = "PAYMENT_PAYPAL_EMAIL";
+      try {
+        // convert html to plain text and try to parse the email
+        const options = { wordwrap: 10000 };
+        const text = convert(body, options);
+        //console.log("Plain Text", text);
+        parsedData = teamUtils.parsePaypalEmail(text);
+        console.log("parsedData", parsedData);
+      } catch (err) {
+        // do nothing
       }
-
-      const streamData = Buffer.concat(chunks).toString('utf8');
-
-      // done so convert from quoted-printable mime type
-      body = mimelib.decodeQuotedPrintable(streamData);
-      // store the data for future processing
-      var docNamePrefix = "PAYMENT_ERROR_EMAIL";
-      if (body.includes("no-reply@sheffield.ac.uk")) {
-        docNamePrefix = "PAYMENT_PITCH_EMAIL";
-      } else if (body.includes("service@paypal.co.uk")) {
-        docNamePrefix = "PAYMENT_PAYPAL_EMAIL";
-        try {
-          // convert html to plain text and try to parse the email
-          const options = { wordwrap: 10000 };
-          const text = convert(body, options);
-          //console.log("Plain Text", text);
-          parsedData = teamUtils.parsePaypalEmail(text);
-          console.log("parsedData", parsedData);
-        } catch (err) {
-          // do nothing
-        }
-      }
-      var emailDetails = { "parsed_status": "NEW", "type": docNamePrefix, "parsedData": parsedData, "data": body}
-      const docRef = firestore.collection("INBOUND_EMAILS").doc(docNamePrefix + "_" + new Date().toISOString());
-      docRef.set(emailDetails);
-    //});
-
+    }
+    var emailDetails = { "parsed_status": "NEW", "type": docNamePrefix, "parsedData": parsedData, "data": body}
+    const docRef = firestore.collection("INBOUND_EMAILS").doc(docNamePrefix + "_" + new Date().toISOString());
+    docRef.set(emailDetails);
+    
     ////////////////////////////
     // Now that the email has been saved, auto process the payment if the amount is the same as what is owed
 

@@ -77,7 +77,14 @@ async function deleteTestDataForPlayer(playerName) {
 
 // delete transient files - such as GameWeekPreview
 async function deleteTransientFiles(playerName) {
-  await firestore.collection("ADMIN").doc("GameWeekPreview").delete();
+  // delete any GameWeekPreviews
+  const allAdminDocs = await firestore.collection("ADMIN").get();
+  for (const doc in allAdminDocs) {
+    if (doc.id.startsWith("GameWeekPreview_" + gameYear + "-" + gameMonth)) {
+      await firestore.collection("ADMIN").doc(doc.id).delete();
+      console.log("Deleting:", doc.id);
+    }
+  }
   return true;
 }
 
