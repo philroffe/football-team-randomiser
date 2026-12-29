@@ -11,7 +11,7 @@ const simpleParser = require('mailparser').simpleParser;
 const teamUtils = require("./views/pages/generate-teams-utils.js");
 const passport = require('passport');
 const prettier = require("prettier");
-const RateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit') // supported
 const jsdom = require("jsdom");
 
 // By default, the client will authenticate using the service account file
@@ -66,7 +66,7 @@ if (process.env.FIRESTORE_EMULATOR_HOST) {
   // in local test so increase rate limit
   rateLimitPerWindowMs = 100000; 
 }
-var limiter = RateLimit({
+var limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: rateLimitPerWindowMs, // max requests per windowMs
   handler: (request, response, next, options) => {
